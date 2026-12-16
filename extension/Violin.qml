@@ -79,6 +79,42 @@ Item {
     }
     Timer { id: fallback; interval: 1; onTriggered: scene.setSource("SceneCanvas.qml", { v: v }) }
 
+    // ---- rhythm: the marker empties while the note lasts; during a rest, the marker of the next note does ----
+    property bool timing: false
+    property real remaining: 1           // part of the note still to be played, from 1 to 0
+    property var beats: []          // beats that fall inside the note, as parts of it
+    readonly property alias draining: drain.running
+    NumberAnimation { id: drain; target: v; property: "remaining"; to: 0 }
+    function runTime(part, ms) {
+        drain.stop();
+        timing = true; remaining = part;
+        drain.from = part; drain.duration = Math.max(1, ms);
+        drain.start();
+    }
+    function holdTime() { drain.stop(); }
+    function stopTime() { drain.stop(); timing = false; remaining = 1; }
+
+    component TimeRing: Canvas {    // what is left of the note, cut at the beats
+        property color ink: "white"
+        readonly property var now: [v.remaining, v.beats, ink]
+        width: 48; height: 48
+        onNowChanged: if (visible) requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        onPaint: {
+            var c = getContext("2d"), top = -Math.PI / 2, turn = 2 * Math.PI;
+            c.reset();
+            c.lineWidth = 7; c.strokeStyle = "rgba(18, 22, 21, 0.78)";
+            c.beginPath(); c.arc(24, 24, 20, 0, turn); c.stroke();
+            c.lineWidth = 5; c.strokeStyle = String(ink);
+            var marks = [0].concat(v.beats, [1]), gap = v.beats.length ? 0.07 : 0;
+            for (var i = 0; i + 1 < marks.length; i++) {
+                var a = Math.max(marks[i] * turn + gap, (1 - v.remaining) * turn), b = marks[i + 1] * turn - gap;
+                if (b - a < 0.02) continue;
+                c.beginPath(); c.arc(24, 24, 20, top + a, top + b); c.stroke();
+            }
+        }
+    }
+
     // ---- open strings: no finger, so no circle. The whole string vibrates: green now, dashed yellow next ----
     readonly property bool openNow: !!cur && cur.semis === 0
     readonly property bool openNext: !!next && next.semis === 0 && !(openNow && cur.string === next.string)
@@ -86,7 +122,8 @@ Item {
         id: openStrings
         anchors.fill: parent
         readonly property string key: !v.openNow && !v.openNext ? "" : [v.yaw, v.pitch, v.roll, v.dist * v.fit, v.cx, v.cy, width, height,
-            v.openNow ? v.cur.string : -1, v.openNext ? v.next.string : -1].join()
+            v.openNow ? v.cur.string : -1, v.openNext ? v.next.string : -1,
+            v.timing && (v.openNow || !v.cur) ? Math.round(v.remaining * height / 3) + ":" + v.beats : ""].join()
         onKeyChanged: requestPaint()
         onPaint: {
             var c = getContext("2d");
@@ -95,31 +132,51 @@ Item {
             if (v.openNow) vibrate(c, v.cur.string, true);
         }
 
-        // one edge of the vibrating string: side -1 or 1; 0 is the string itself
-        function edge(s, side) {
-            var r = [], n = 60;
+        // points along the vibrating string between two distances from the nut (0 to 1 is nut to bridge);
+        // side -1 and 1 are its edges, 0 is the string itself
+        function edge(s, side, from, to) {
+            var r = [], n = Math.max(2, Math.ceil(60 * (to - from)));
             for (var i = 0; i <= n; i++) {
-                var y = -G.STRING_LEN * i / n, swing = 3.1 * Math.pow(Math.sin(Math.PI * i / n), 0.6);
+                var t = from + (to - from) * i / n, y = -G.STRING_LEN * t, swing = 3.1 * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.6);
                 r.push(v.onScreen(Qt.vector3d(G.stringX(s, y) + side * swing, y, G.stringZ(s, y) + 0.6)));
             }
             return r;
         }
-        function path(c, pts) {
+        // how far along the string the view reaches
+        function reach(s) {
+            var p = edge(s, 0, 0, 1);
+            for (var i = 1; i < p.length; i++) if (p[i].x < 0 || p[i].y < 0 || p[i].x > width || p[i].y > height) break;
+            return Math.max(0.2, (i - 1) / (p.length - 1));
+        }
+        function line(c, pts) {
             c.beginPath();
             pts.forEach(function (q, i) { if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
         }
-        function vibrate(c, s, now) {
-            var a = edge(s, 1), b = edge(s, -1);
-            path(c, a.concat(b.slice().reverse()));
+        function band(c, s, now, from, to) {
+            var a = edge(s, 1, from, to), b = edge(s, -1, from, to);
+            line(c, a.concat(b.slice().reverse()));
             c.closePath();
-            c.fillStyle = now ? "rgba(70, 214, 130, 0.42)" : "rgba(255, 224, 138, 0.22)"; c.fill();
+            c.fillStyle = now ? "rgba(70, 214, 130, 0.42)" : v.cur ? "rgba(255, 224, 138, 0.22)" : "rgba(255, 224, 138, 0.5)"; c.fill();
             c.lineWidth = 2.5; c.strokeStyle = now ? "#7df0ab" : "#ffe08a";
-            if (!now) c.setLineDash([4, 3]);           // in line widths; tells the next note from the strings around it
-            path(c, a); c.stroke();
-            path(c, b); c.stroke();
-            if (!now) { c.setLineDash([]); return; }
+            line(c, a); c.stroke();
+            line(c, b); c.stroke();
+            if (!now) return;
             c.lineWidth = 2; c.strokeStyle = "white";
-            path(c, edge(s, 0)); c.stroke();
+            line(c, edge(s, 0, from, to)); c.stroke();
+        }
+        function vibrate(c, s, now) {
+            c.setLineDash(now ? [] : [4, 3]);          // in line widths; tells the next note from the strings around it
+            if (!v.timing || (!now && v.cur)) { band(c, s, now, 0, 1); return; }
+            // timed: a faint outline of the whole string, filled as far as there is time left, cut at the beats
+            c.globalAlpha = 0.45; c.lineWidth = 1.5; c.strokeStyle = now ? "#7df0ab" : "#ffe08a";
+            line(c, edge(s, 1, 0, 1)); c.stroke();
+            line(c, edge(s, -1, 0, 1)); c.stroke();
+            c.globalAlpha = 1; c.setLineDash([]);
+            var far = reach(s), marks = [0].concat(v.beats.map(function (f) { return 1 - f; }).reverse(), [1]), gap = 0.006;
+            for (var i = 0; i + 1 < marks.length; i++) {
+                var from = marks[i] * far + (i ? gap : 0), to = Math.min(v.remaining, marks[i + 1]) * far - (v.remaining > marks[i + 1] ? gap : 0);
+                if (to - from > 0.002) band(c, s, now, from, to);
+            }
         }
     }
 
@@ -154,11 +211,14 @@ Item {
         }
     }
     Rectangle {                     // next note
+        id: nextRing
         readonly property var q: v.onScreen(v.spot(v.next))
         visible: !!v.next && !v.openNext && !(v.cur && v.cur.string === v.next.string && v.cur.semis === v.next.semis)
         width: 30; height: 30; radius: 15
         x: q.x - 15; y: q.y - 15
-        color: "transparent"; border.width: 3; border.color: "#ffe08a"; opacity: 0.85
+        color: "transparent"; border.width: timed ? 0 : 3; border.color: "#ffe08a"; opacity: timed ? 1 : 0.85
+        readonly property bool timed: v.timing && !v.cur
+        TimeRing { anchors.centerIn: parent; ink: "#ffe08a"; visible: nextRing.visible && nextRing.timed }
     }
     Rectangle {                     // current note
         readonly property var q: v.onScreen(v.spot(v.cur))
@@ -166,7 +226,8 @@ Item {
         width: 36; height: 36; radius: 18
         x: q.x - 18; y: q.y - 18
         color: v.cur ? v.fingerColors[v.cur.finger] : "transparent"
-        border.width: 3; border.color: "white"
+        border.width: v.timing ? 0 : 3; border.color: "white"
+        TimeRing { anchors.centerIn: parent; visible: !!v.cur && !v.openNow && v.timing }
         Text { anchors.centerIn: parent; text: v.cur ? v.cur.finger : ""; color: "white"; font.pixelSize: 19; font.bold: true }
     }
 

@@ -43,6 +43,7 @@ Rename the file to `ViolinFingerboard.zip` and extract it into its own folder in
 - **Numbered circle:** where the finger goes now. The string being played lights up.
 - **Whole string in green:** play the open string, no finger.
 - **Yellow ring:** the next note. If it is an open string, the whole string gets a dashed yellow outline instead.
+- **Rhythm:** while the music plays, the marker empties as the note runs out, so you can see when to change. The cuts are the beats: a half note has two parts, a whole note four. During a rest, the marker of the next note empties instead. Turn it off with **Rhythm**.
 - **Coloured tapes 1 to 4:** the usual beginner tapes (first finger, high second, third and fourth). Turn them off with **Tapes**.
 - **Small dots:** the other places this score uses.
 
@@ -52,21 +53,38 @@ Drag the violin to turn it, scroll to zoom, double-click to reset. **Neck**, **F
 
 Fingerings written in the score are used to choose between an open string and the fourth finger.
 
+## Settings
+
+Click the gear at the top of the panel.
+
+- **Volume:** the voice, the instrument you are following, the metronome and everything together. Double-click a slider to go back to 100%. Except for the voice, these are the volumes of MuseScore's own Mixer, so they are saved with the score.
+- **Shortcuts:** they work while the panel is open. Click a key to change it. Keys that MuseScore already uses are refused.
+
+| Action | Default key |
+|---|---|
+| Speed: 50, 75, 100% | F4 |
+| Change the view | F5 |
+| Tapes on or off | Shift+F3 |
+| Rhythm on or off | Shift+F4 |
+| Voice on or off | Shift+F5 |
+
+- **Language:** English or Portuguese.
+
 ## Good to know
 
 - Made for **MuseScore Studio 4.7**. It relies on internal parts of the program, so a future version may break it.
 - **First position only.** Other notes are shown as "Outside first position".
 - It follows the top note of voice 1, on the first staff or the staff of the note you last clicked.
-- The panel and the voice are in **English or Portuguese**. It starts in Portuguese if MuseScore is in Portuguese, otherwise in English. The **EN / PT** button switches between them, and your choice is remembered.
-- **Voice** speaks the note names (C sharp, B flat... or Dó, Ré, Mi...). It needs a Qt audio module that the official Windows and AppImage downloads do not include, so the button is hidden there. It is available in the Linux Flatpak.
+- The panel and the voice are in **English or Portuguese**. It starts in Portuguese if MuseScore is in Portuguese, otherwise in English. You can change it in the settings, and your choice is remembered.
+- **Voice** speaks the note names (C sharp, B flat... or Dó, Ré, Mi...). It needs a Qt audio module that the official Windows and AppImage downloads do not include, so the voice and its settings are hidden there. It is available in the Linux Flatpak.
 - Going to the Home page closes the docked panel; open it again when you return to the score.
-- The plugin never changes your score.
+- The plugin never changes your notes. Only the Mixer volumes, if you move them in the settings, are saved with the score.
 
 ### Testing status
 
 | | Status |
 |---|---|
-| Windows 11, official MuseScore Studio 4.7.8 | Tested with the installer: update from 1.1.0, panel, playback following, editing notes, F3, uninstall |
+| Windows 11, official MuseScore Studio 4.7.8 | Tested with the installer: update from 1.2.0, panel, playback following, rhythm, settings, shortcuts, editing notes, uninstall |
 | Windows 11, official MuseScore Studio 4.7.5 | Tested with an earlier build |
 | Linux Flatpak, 4.7.5 | Developed there; tested with an earlier build |
 | Official Linux AppImage, macOS | Not tested yet |

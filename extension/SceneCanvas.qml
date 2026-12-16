@@ -33,7 +33,7 @@ Item {
         onPaint: {
             var t0 = Date.now(), c = getContext("2d");
             c.reset();
-            if (scene.v && scene.meshes.length && width > 0) scene.draw(c, width, height);
+            if (scene.v && scene.meshes.length && width > 0 && height > 0) scene.draw(c, width, height);
             scene.lastMs = Date.now() - t0;
         }
     }

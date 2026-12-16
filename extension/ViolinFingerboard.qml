@@ -11,7 +11,7 @@ MuseScore {
     id: root
     title: "Violin Fingerboard"
     description: "Shows the string and finger for every note on a 3D violin, following playback."
-    version: "1.2.0"
+    version: "1.4.0"
     pluginType: "dialog"
     requiresScore: true
 
@@ -27,13 +27,25 @@ MuseScore {
         open: "Corda %1 · solta, sem dedo", finger: "Corda %1 · dedo %2 (%3)",
         next: "Depois: %1", nextOpen: "Depois: %1 · corda %2 solta", nextFinger: "Depois: %1 · corda %2, dedo %3",
         undock: "Soltar", dock: "Encaixar", play: "Tocar", pause: "Pausar", views: ["Braço", "De frente", "Inteiro"],
-        tapes: "Fitas", voice: "Voz", noScore: "Abra uma partitura.", error: "Erro: "
+        tapes: "Fitas", rhythm: "Ritmo", voice: "Voz", noScore: "Abra uma partitura.", error: "Erro: ",
+        settings: "Configurações", close: "Fechar", volume: "Volume", metronome: "Metrônomo", all: "Geral", muted: "mudo",
+        mixerNote: "Instrumento, metrônomo e geral são os do Mixer: o MuseScore salva esses volumes com a partitura.",
+        shortcuts: "Atalhos", none: "Nenhum", press: "Aperte as teclas…", pressHint: "Esc cancela, Backspace deixa sem atalho.",
+        actions: { speed: "Velocidade: 50, 75, 100%", view: "Trocar a vista", tapes: "Fitas", rhythm: "Ritmo", voice: "Voz" },
+        used: "%1 já é usado pelo MuseScore.", usedHere: "%1 já é usado em “%2”.", restore: "Restaurar atalhos padrão",
+        openNote: "A tecla que abre este painel se muda no MuseScore, em Início → Plugins.", language: "Idioma"
     } : {
         rest: "Rest", restHint: "Don't play now", hint: "Click a note or press play", out: "Outside first position",
         open: "%1 string · open, no finger", finger: "%1 string · finger %2 (%3)",
         next: "Next: %1", nextOpen: "Next: %1 · open %2 string", nextFinger: "Next: %1 · %2 string, finger %3",
         undock: "Undock", dock: "Dock", play: "Play", pause: "Pause", views: ["Neck", "Front", "Full"],
-        tapes: "Tapes", voice: "Voice", noScore: "Open a score.", error: "Error: "
+        tapes: "Tapes", rhythm: "Rhythm", voice: "Voice", noScore: "Open a score.", error: "Error: ",
+        settings: "Settings", close: "Close", volume: "Volume", metronome: "Metronome", all: "Master", muted: "muted",
+        mixerNote: "Instrument, metronome and master are those of the Mixer: MuseScore saves these volumes with the score.",
+        shortcuts: "Shortcuts", none: "None", press: "Press the keys…", pressHint: "Esc cancels, Backspace leaves it without a shortcut.",
+        actions: { speed: "Speed: 50, 75, 100%", view: "Change the view", tapes: "Tapes", rhythm: "Rhythm", voice: "Voice" },
+        used: "%1 is already used by MuseScore.", usedHere: "%1 is already used for “%2”.", restore: "Restore default shortcuts",
+        openNote: "The key that opens this panel is set in MuseScore, in Home → Plugins.", language: "Language"
     }
 
     // ---- where the panel lives ----
@@ -53,8 +65,15 @@ MuseScore {
         property real dockWidth: 0
         property int view: 0
         property bool tapes: true
+        property bool rhythm: true
         property bool voice: true
         property string language: ""
+        property real voiceVolume: 1
+        property string key_speed: "F4"
+        property string key_view: "F5"
+        property string key_tapes: "Shift+F3"
+        property string key_rhythm: "Shift+F4"
+        property string key_voice: "Shift+F5"
     }
 
     function find(item, name) {
@@ -102,11 +121,20 @@ MuseScore {
                 pb = null;
             }
         }
+        if (!keymap) {
+            try {
+                keymap = Qt.createQmlObject("import Muse.Shortcuts; ShortcutsInstanceModel {}", root, "shortcuts");
+                keymap.init();
+            } catch (e) {
+                console.log("ViolinFingerboard: cannot read the shortcuts in use: " + e);
+                keymap = null;
+            }
+        }
         scoreKey = "";
         active = true;
         place();
     }
-    function stop() { active = false; place(); }
+    function stop() { active = false; settingsOpen = false; place(); }
     function setDocked(on) { docked = on; prefs.docked = on; place(); }
     function place() {
         if (!scoreView) return;
@@ -134,7 +162,7 @@ MuseScore {
         width: 520; height: 860
         transientParent: root.mainWin
         color: root.bg
-        onClosing: root.active = false
+        onClosing: root.stop()
     }
 
     readonly property var strings: [
@@ -222,6 +250,12 @@ MuseScore {
             }
             c.next();
         }
+        // the time a note lasts, for the rhythm: tied notes count as one, and so do rests in a row
+        for (var i = 0; i < ns.length; i++) {
+            ns[i].joined = i > 0 && (ns[i].place ? ns[i].tied && !!ns[i - 1].place : !ns[i - 1].place);
+            ns[i].from = ns[i].joined ? ns[i - 1].from : ns[i].tick;
+        }
+        for (i = ns.length - 1; i >= 0; i--) ns[i].to = i + 1 < ns.length && ns[i + 1].joined ? ns[i + 1].to : ns[i].end;
         measures = ms; notes = ns;
         if (placesKey(ps) !== placesKey(places)) places = ps;      // the dots are rebuilt only when they change
         lastStaff = staff;
@@ -262,10 +296,33 @@ MuseScore {
         tick += Math.max(0, Math.min(measures[mn].beat - 1, (ms - beatMs) * perMs));
         i = indexAt(tick);
         show(i);
+        timeNote(i, tick, perMs);
         if (i !== spokenIdx) {
             spokenIdx = i;
             if (i >= 0 && !notes[i].tied) speak(notes[i].place);
         }
+    }
+
+    // ---- rhythm: how much of the note is left ----
+    property int timedFrom: -1                 // start of the note being timed
+    function timeNote(i, tick, perMs) {
+        var view = stage.item, n = i < 0 ? null : notes[i];
+        if (!view) return;
+        if (!prefs.rhythm || !n || !(n.place || next) || !(n.place || next).ok) { timedFrom = -1; view.stopTime(); return; }
+        if (Date.now() - lastMove > 150) { view.holdTime(); return; }       // paused: wait where it is
+        var length = n.to - n.from, left = Math.max(0, Math.min(1, (n.to - tick) / length));
+        if (n.from !== timedFrom) { timedFrom = n.from; view.beats = beatsIn(n.from, n.to); }
+        else if (view.draining && Math.abs(view.remaining - left) * length / perMs < 80) return;
+        view.runTime(left, (n.to - tick) / perMs);
+    }
+    function beatsIn(from, to) {               // beats inside a note, as parts of it
+        var r = [];
+        for (var k = 0; k < measures.length && measures[k].tick < to; k++) {
+            var stop = k + 1 < measures.length ? Math.min(to, measures[k + 1].tick) : to;
+            if (stop <= from) continue;
+            for (var t = measures[k].tick; t < stop; t += measures[k].beat) if (t > from) r.push((t - from) / (to - from));
+        }
+        return r.length < 12 ? r : [];
     }
 
     // ---- voice ----
@@ -274,11 +331,100 @@ MuseScore {
     function speak(place) {
         if (prefs.voice && place && place.say && voice.item) voice.item.say(place.say, root.pt ? "pt" : "en");
     }
+    readonly property bool hasVoice: voice.status === Loader.Ready
+    function sample() { if (voice.item) voice.item.say(cur && cur.say ? cur.say : "5n", pt ? "pt" : "en"); }
+    function setLanguage(code) { if (voice.item) voice.item.hush(); prefs.language = code; }
+    Binding { target: voice.item; property: "volume"; value: prefs.voiceVolume * prefs.voiceVolume; when: root.hasVoice }
     Loader {
         id: voice
         active: root.active
         source: "Voice.qml"
         onStatusChanged: if (status === Loader.Error) console.log("ViolinFingerboard: voice not available in this build")
+    }
+
+    // ---- volumes of the Mixer ----
+    property var mixer: null
+    function openMixer() {
+        try {
+            mixer = Qt.createQmlObject("import QtQuick; import Muse.Ui; import MuseScore.Playback; Item { property alias model: m; "
+                + "NavigationSection { id: s; name: 'ViolinFingerboard'; order: 0; type: NavigationSection.Ignore } MixerPanelModel { id: m; navigationSection: s } }", root, "mixer");
+        } catch (e) { console.log("ViolinFingerboard: no mixer: " + e); mixer = null; }
+    }
+    function closeMixer() { if (mixer) mixer.destroy(); mixer = null; }
+    // the instrument being followed, the metronome and everything together
+    readonly property var channels: mixer && curScore ? listChannels(mixer.model, mixer.model.count, lastStaff) : []
+    function listChannels(model, count, staff) {
+        var part = 0, seen = 0, r = [];
+        for (var i = 0; i < curScore.parts.length; i++)
+            if (staff * 4 >= curScore.parts[i].startTrack && staff * 4 < curScore.parts[i].endTrack) part = i;
+        for (i = 0; i < count; i++) {
+            var item = model.get(i).channelItem;       // types: 1 instrument, 3 metronome, 5 master
+            if (!item) continue;
+            if (item.type === 1 && seen++ === part) r.push({ item: item, label: "" });
+            if (item.type === 3) r.push({ item: item, label: tr_.metronome });
+            if (item.type === 5) r.push({ item: item, label: tr_.all });
+        }
+        return r;
+    }
+    function loudness(db) { return db <= -60 ? 0 : Math.pow(10, db / 40); }       // 1 is 0 dB, 0.5 is -12 dB
+    function decibels(part) { return part <= 0 ? -60 : Math.max(-60, 40 * Math.log(part) / Math.LN10); }
+
+    // ---- shortcuts, while the panel is open ----
+    readonly property var actions: ["speed", "view", "tapes", "rhythm", "voice"]
+    property var keymap: null                  // the shortcuts the program uses now
+    readonly property var used: {
+        var r = {};
+        if (keymap) for (var k in keymap.shortcuts) r[sameKeys(k)] = true;
+        return r;
+    }
+    function act(name) {
+        if (name === "speed" && pb) pb.tempoMultiplier = pb.tempoMultiplier < 0.74 ? 0.75 : pb.tempoMultiplier < 0.99 ? 1 : 0.5;
+        if (name === "view") setView((prefs.view + 1) % 3);
+        if (name === "tapes") prefs.tapes = !prefs.tapes;
+        if (name === "rhythm") prefs.rhythm = !prefs.rhythm;
+        if (name === "voice" && hasVoice) prefs.voice = !prefs.voice;
+    }
+    function setView(i) { prefs.view = i; if (stage.item) stage.item.setView(i); }
+    function sameKeys(seq) {                   // one spelling for each combination, to compare
+        var m = seq.toLowerCase().split(", ")[0].match(/^((?:(?:ctrl|shift|alt|meta|num)\+)*)(.+)$/);
+        if (!m) return "";
+        var other = { enter: "return", pageup: "pgup", pagedown: "pgdown", "delete": "del", insert: "ins", escape: "esc" };
+        return m[1].split("+").filter(Boolean).sort().concat([other[m[2]] || m[2]]).join("+");
+    }
+    function takenByProgram(seq) { return seq !== "" && used[sameKeys(seq)] === true; }
+    function whyNot(seq, name) {
+        if (takenByProgram(seq)) return tr_.used.arg(seq);
+        for (var i = 0; i < actions.length; i++)
+            if (actions[i] !== name && sameKeys(prefs["key_" + actions[i]]) === sameKeys(seq)) return tr_.usedHere.arg(seq).arg(tr_.actions[actions[i]]);
+        return "";
+    }
+    function sequenceOf(key, modifiers) {
+        var names = {}, n = "";
+        names[Qt.Key_Space] = "Space"; names[Qt.Key_Return] = "Return"; names[Qt.Key_Enter] = "Enter"; names[Qt.Key_Tab] = "Tab";
+        names[Qt.Key_Left] = "Left"; names[Qt.Key_Right] = "Right"; names[Qt.Key_Up] = "Up"; names[Qt.Key_Down] = "Down";
+        names[Qt.Key_Home] = "Home"; names[Qt.Key_End] = "End"; names[Qt.Key_PageUp] = "PgUp"; names[Qt.Key_PageDown] = "PgDown";
+        names[Qt.Key_Insert] = "Ins"; names[Qt.Key_Delete] = "Del"; names[Qt.Key_Backspace] = "Backspace"; names[Qt.Key_Escape] = "Esc";
+        if (names[key]) n = names[key];
+        else if (key >= Qt.Key_F1 && key <= Qt.Key_F35) n = "F" + (key - Qt.Key_F1 + 1);
+        else if (key > 0x20 && key < 0x100) n = String.fromCharCode(key);
+        if (n === "") return "";
+        return (modifiers & Qt.MetaModifier ? "Meta+" : "") + (modifiers & Qt.ControlModifier ? "Ctrl+" : "")
+            + (modifiers & Qt.AltModifier ? "Alt+" : "") + (modifiers & Qt.ShiftModifier ? "Shift+" : "") + n;
+    }
+    function restoreKeys() {
+        prefs.key_speed = "F4"; prefs.key_view = "F5"; prefs.key_tapes = "Shift+F3"; prefs.key_rhythm = "Shift+F4"; prefs.key_voice = "Shift+F5";
+    }
+    Repeater {
+        model: root.actions
+        Item {
+            Shortcut {
+                sequence: prefs["key_" + modelData]
+                context: Qt.ApplicationShortcut
+                autoRepeat: false
+                enabled: root.active && (!root.keymap || root.keymap.active) && !root.takenByProgram(prefs["key_" + modelData])
+                onActivated: root.act(modelData)
+            }
+        }
     }
 
     function followSelection() {
@@ -322,6 +468,7 @@ MuseScore {
             lastPos = pos;
         }
         if (playing) { followPlayback(); return; }
+        if (timedFrom >= 0) { timedFrom = -1; if (stage.item) stage.item.stopTime(); }
         // MuseScore 4.7 does not tell plugins about edits: read the notes again now and then, less often in long scores
         if (Date.now() - readAt > Math.max(500, 25 * readMs)) {
             collect(Math.min(lastStaff, curScore.nstaves - 1));
@@ -339,18 +486,8 @@ MuseScore {
     }
 
     // ---- user interface ----
-    component Btn: Rectangle {
-        id: btn
-        property string label: ""
-        property bool on: false
-        signal clicked
-        width: t.implicitWidth + 22; height: 32; radius: 4
-        color: on ? ui.theme.accentColor : ui.theme.buttonColor
-        opacity: area.containsMouse ? 0.8 : 1
-        Text { id: t; anchors.centerIn: parent; color: root.fg; font.pixelSize: 13; text: btn.label }
-        MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: btn.clicked() }
-    }
-
+    property bool settingsOpen: false
+    readonly property real cornerWidth: corner.width
     Item {
         id: panel
         readonly property bool side: root.docked && root.scoreView !== null
@@ -369,6 +506,7 @@ MuseScore {
             anchors { top: head.bottom; bottom: controls.top; left: parent.left; right: parent.right; topMargin: 8; bottomMargin: 10 }
             clip: true
             active: root.active
+            visible: !root.settingsOpen
             source: "Violin.qml"
             onLoaded: {
                 item.fingerColors = root.fingerColors;
@@ -414,10 +552,17 @@ MuseScore {
             id: corner
             anchors { top: parent.top; right: parent.right; margins: 10 }
             spacing: 6
-            visible: root.scoreView !== null
-            Btn { label: root.pt ? "PT" : "EN"; onClicked: { if (voice.item) voice.item.hush(); prefs.language = root.pt ? "en" : "pt"; } }
-            Btn { label: root.docked ? root.tr_.undock : root.tr_.dock; onClicked: root.setDocked(!root.docked) }
-            Btn { label: "✕"; visible: root.docked; onClicked: root.stop() }
+            z: 3
+            Btn { label: root.docked ? root.tr_.undock : root.tr_.dock; visible: root.scoreView !== null && !root.settingsOpen; onClicked: root.setDocked(!root.docked) }
+            Btn { icon: 0xEF55; label: root.tr_.settings; on: root.settingsOpen; onClicked: root.settingsOpen = !root.settingsOpen }
+            Btn { icon: 0xEF14; label: root.tr_.close; visible: root.scoreView !== null && root.docked; onClicked: root.stop() }
+        }
+        Loader {
+            id: settings
+            anchors.fill: parent
+            z: 2
+            readonly property bool open: root.settingsOpen && root.active
+            onOpenChanged: if (open) setSource("SettingsPanel.qml", { app: root, prefs: prefs }); else source = "";
         }
 
         Flow {
@@ -440,12 +585,13 @@ MuseScore {
                 Btn {
                     label: modelData
                     on: prefs.view === index
-                    onClicked: { prefs.view = index; if (stage.item) stage.item.setView(index); }
+                    onClicked: root.setView(index)
                 }
             }
             Item { width: 10; height: 32 }
-            Btn { label: root.tr_.tapes; on: prefs.tapes; onClicked: prefs.tapes = !prefs.tapes }
-            Btn { label: root.tr_.voice; visible: voice.status !== Loader.Error; on: prefs.voice; onClicked: prefs.voice = !prefs.voice }
+            Btn { label: root.tr_.tapes; on: prefs.tapes; onClicked: root.act("tapes") }
+            Btn { label: root.tr_.rhythm; visible: root.pb !== null; on: prefs.rhythm; onClicked: root.act("rhythm") }
+            Btn { label: root.tr_.voice; visible: root.hasVoice; on: prefs.voice; onClicked: root.act("voice") }
         }
 
         Rectangle {                             // drag to change the width

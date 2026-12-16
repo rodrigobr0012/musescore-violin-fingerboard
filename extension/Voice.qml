@@ -6,6 +6,7 @@ import QtMultimedia
 Item {
     id: v
     property var now: null
+    property real volume: 1
     function say(key, lang) {
         if (now) now.stop();
         now = null;
@@ -21,7 +22,7 @@ Item {
         Item {
             readonly property string key: (index < 21 ? "en/" : "pt/") + Math.floor(index % 21 / 3) + "nsb"[index % 3]
             readonly property alias fx: fx
-            MediaPlayer { id: fx; source: Qt.resolvedUrl("voice/" + key + ".wav"); audioOutput: AudioOutput {} }
+            MediaPlayer { id: fx; source: Qt.resolvedUrl("voice/" + key + ".wav"); audioOutput: AudioOutput { volume: v.volume } }
         }
     }
 }
