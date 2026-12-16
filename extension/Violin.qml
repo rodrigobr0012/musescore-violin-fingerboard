@@ -47,10 +47,10 @@ Item {
     // narrow panels: step the camera back so the violin still fits
     readonly property real fit: Math.max(1, 0.58 / Math.max(0.2, width / Math.max(1, height)))
 
-    function spot(p) {              // 3D point of a place on the fingerboard (open string: just above the nut)
+    function spot(p) {              // 3D point of a place on the fingerboard
         if (!p) return Qt.vector3d(0, 0, 0);
-        var y = p.semis === 0 ? 8 : G.semiY(p.semis) + 2.5;
-        return Qt.vector3d(G.stringX(p.string, Math.min(0, y)), y, p.semis === 0 ? 2 : G.stringZ(p.string, y) + 0.4);
+        var y = G.semiY(p.semis) + 2.5;
+        return Qt.vector3d(G.stringX(p.string, y), y, G.stringZ(p.string, y) + 0.4);
     }
     // 3D point -> screen; shared by the markers and the canvas renderer
     function onScreen(q) {
@@ -78,6 +78,50 @@ Item {
         onStatusChanged: if (status === Loader.Error && String(source).indexOf("Quick3D") >= 0) fallback.start()
     }
     Timer { id: fallback; interval: 1; onTriggered: scene.setSource("SceneCanvas.qml", { v: v }) }
+
+    // ---- open strings: no finger, so no circle. The whole string vibrates: green now, dashed yellow next ----
+    readonly property bool openNow: !!cur && cur.semis === 0
+    readonly property bool openNext: !!next && next.semis === 0 && !(openNow && cur.string === next.string)
+    Canvas {
+        id: openStrings
+        anchors.fill: parent
+        readonly property string key: !v.openNow && !v.openNext ? "" : [v.yaw, v.pitch, v.roll, v.dist * v.fit, v.cx, v.cy, width, height,
+            v.openNow ? v.cur.string : -1, v.openNext ? v.next.string : -1].join()
+        onKeyChanged: requestPaint()
+        onPaint: {
+            var c = getContext("2d");
+            c.reset();
+            if (v.openNext) vibrate(c, v.next.string, false);
+            if (v.openNow) vibrate(c, v.cur.string, true);
+        }
+
+        // one edge of the vibrating string: side -1 or 1; 0 is the string itself
+        function edge(s, side) {
+            var r = [], n = 60;
+            for (var i = 0; i <= n; i++) {
+                var y = -G.STRING_LEN * i / n, swing = 3.1 * Math.pow(Math.sin(Math.PI * i / n), 0.6);
+                r.push(v.onScreen(Qt.vector3d(G.stringX(s, y) + side * swing, y, G.stringZ(s, y) + 0.6)));
+            }
+            return r;
+        }
+        function path(c, pts) {
+            c.beginPath();
+            pts.forEach(function (q, i) { if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
+        }
+        function vibrate(c, s, now) {
+            var a = edge(s, 1), b = edge(s, -1);
+            path(c, a.concat(b.slice().reverse()));
+            c.closePath();
+            c.fillStyle = now ? "rgba(70, 214, 130, 0.42)" : "rgba(255, 224, 138, 0.22)"; c.fill();
+            c.lineWidth = 2.5; c.strokeStyle = now ? "#7df0ab" : "#ffe08a";
+            if (!now) c.setLineDash([4, 3]);           // in line widths; tells the next note from the strings around it
+            path(c, a); c.stroke();
+            path(c, b); c.stroke();
+            if (!now) { c.setLineDash([]); return; }
+            c.lineWidth = 2; c.strokeStyle = "white";
+            path(c, edge(s, 0)); c.stroke();
+        }
+    }
 
     // ---- 2D labels pinned to 3D points ----
     Repeater {
@@ -111,14 +155,14 @@ Item {
     }
     Rectangle {                     // next note
         readonly property var q: v.onScreen(v.spot(v.next))
-        visible: !!v.next && !(v.cur && v.cur.string === v.next.string && v.cur.semis === v.next.semis)
+        visible: !!v.next && !v.openNext && !(v.cur && v.cur.string === v.next.string && v.cur.semis === v.next.semis)
         width: 30; height: 30; radius: 15
         x: q.x - 15; y: q.y - 15
         color: "transparent"; border.width: 3; border.color: "#ffe08a"; opacity: 0.85
     }
     Rectangle {                     // current note
         readonly property var q: v.onScreen(v.spot(v.cur))
-        visible: !!v.cur
+        visible: !!v.cur && !v.openNow
         width: 36; height: 36; radius: 18
         x: q.x - 18; y: q.y - 18
         color: v.cur ? v.fingerColors[v.cur.finger] : "transparent"
