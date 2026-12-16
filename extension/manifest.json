@@ -3,7 +3,7 @@
     "type": "form",
     "title": "Violin Fingerboard",
     "description": "Shows the string and finger for every note on a 3D violin, following playback.",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "apiversion": 1,
 
     "actions": [

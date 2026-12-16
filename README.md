@@ -54,8 +54,8 @@ Fingerings written in the score are used to choose between an open string and th
 - Made for **MuseScore Studio 4.7**. It relies on internal parts of the program, so a future version may break it.
 - **First position only.** Other notes are shown as "Outside first position".
 - It follows the top note of voice 1, on the first staff or the staff of the note you last clicked.
-- The panel is in English, or in Portuguese if MuseScore is.
-- **Voice** speaks the note names, **in Portuguese only** (Dó, Ré, Mi...). It needs a Qt audio module that the official Windows and AppImage downloads do not include, so the button is hidden there. It is available in the Linux Flatpak.
+- The panel and the voice are in **English or Portuguese**. It starts in Portuguese if MuseScore is in Portuguese, otherwise in English. The **EN / PT** button switches between them, and your choice is remembered.
+- **Voice** speaks the note names (C sharp, B flat... or Dó, Ré, Mi...). It needs a Qt audio module that the official Windows and AppImage downloads do not include, so the button is hidden there. It is available in the Linux Flatpak.
 - Going to the Home page closes the docked panel; open it again when you return to the score.
 - The plugin never changes your score.
 
@@ -78,6 +78,6 @@ Run `./build.sh` (needs `zip`). It packs `extension/` into `ViolinFingerboard.me
 
 Code and 3D model: [MIT](LICENSE). The idea of a 3D violin view was inspired by Violin Toolkit; no code or assets from it are used.
 
-The recordings in `extension/voice` are synthetic speech made with [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) (model licensed CC BY 4.0, voice "rafael"), trimmed and normalized.
+The recordings in `extension/voice` are synthetic speech made with [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) (model licensed CC BY 4.0), trimmed and normalized. The English voice is "alba", by Alba MacKenna (CC BY 4.0, from [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices)); the Portuguese voice is "rafael".
 
 This project is not affiliated with MuseScore.

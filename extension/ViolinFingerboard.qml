@@ -20,7 +20,8 @@ MuseScore {
     objectName: "ViolinFingerboardRoot"
 
     // ---- language: follows the program; Portuguese or English ----
-    readonly property bool pt: Qt.locale().name.indexOf("pt") === 0
+    // "" follows the language of the program; the button in the panel stores "en" or "pt"
+    readonly property bool pt: prefs.language === "" ? Qt.locale().name.indexOf("pt") === 0 : prefs.language === "pt"
     readonly property var tr_: pt ? {
         rest: "Pausa", restHint: "Não toque agora", hint: "Clique em uma nota ou dê play", out: "Fora da 1ª posição",
         open: "Corda %1 · solta, sem dedo", finger: "Corda %1 · dedo %2 (%3)",
@@ -52,7 +53,8 @@ MuseScore {
         property real dockWidth: 0
         property int view: 0
         property bool tapes: true
-        property bool voice: root.pt         // the recordings are in Portuguese
+        property bool voice: true
+        property string language: ""
     }
 
     function find(item, name) {
@@ -171,7 +173,7 @@ MuseScore {
         var alter = Math.floor(t / 7) - 2;
         var natural = p - alter;
         var step = (Math.floor(natural / 12) - 1) * 7 + letter;
-        var name = noteNames[letter] + (alter === 1 ? "♯" : alter === -1 ? "♭" : alter === 2 ? "𝄪" : alter === -2 ? "𝄫" : "");
+        var acc = (alter === 1 ? "♯" : alter === -1 ? "♭" : alter === 2 ? "𝄪" : alter === -2 ? "𝄫" : "");
         var say = alter >= -1 && alter <= 1 ? letter + "bns"[alter + 1] : "";
         var written = -1;
         for (var i = 0; i < note.elements.length; i++) {
@@ -180,14 +182,16 @@ MuseScore {
         }
         var s = -1;
         for (var k = 0; k < 4; k++) if (strings[k].pitch <= p) s = k;
-        if (s < 0) return { ok: false, name: name, say: say };
+        if (s < 0) return { ok: false, letter: letter, acc: acc, say: say };
         // a written 4th finger on the next open string's pitch stays on the lower string
         if (written === 4 && s > 0 && p - strings[s].pitch === 0) s--;
         var semis = p - strings[s].pitch;
-        if (semis > maxSemis) return { ok: false, name: name, say: say };
+        if (semis > maxSemis) return { ok: false, letter: letter, acc: acc, say: say };
         var finger = semis === 0 ? 0 : Math.max(1, Math.min(4, step - strings[s].step));
-        return { ok: true, name: name, say: say, string: s, semis: semis, finger: finger };
+        return { ok: true, letter: letter, acc: acc, say: say, string: s, semis: semis, finger: finger };
     }
+
+    function nameOf(place) { return noteNames[place.letter] + place.acc; }
 
     function samePlace(a, b) {
         return a && b && a.ok && b.ok && a.string === b.string && a.semis === b.semis;
@@ -260,7 +264,7 @@ MuseScore {
     property int spokenIdx: -1                 // last note spoken during playback
     property string selKey: ""                 // last note clicked
     function speak(place) {
-        if (prefs.voice && place && place.say && voice.item) voice.item.say(place.say);
+        if (prefs.voice && place && place.say && voice.item) voice.item.say(place.say, root.pt ? "pt" : "en");
     }
     Loader {
         id: voice
@@ -354,11 +358,11 @@ MuseScore {
             source: "Violin.qml"
             onLoaded: {
                 item.fingerColors = root.fingerColors;
-                item.stringNames = root.strings.map(function (s) { return s.name; });
                 item.setView(prefs.view, true);
             }
             Binding { target: stage.item; property: "cur"; value: root.cur && root.cur.ok && !root.resting ? root.cur : null }
             Binding { target: stage.item; property: "next"; value: root.next && root.next.ok ? root.next : null }
+            Binding { target: stage.item; property: "stringNames"; value: root.strings.map(function (s) { return s.name; }) }
             Binding { target: stage.item; property: "tapes"; value: prefs.tapes }
             Binding { target: stage.item; property: "places"; value: root.places }
         }
@@ -370,7 +374,7 @@ MuseScore {
             Text {
                 color: root.cur && root.cur.ok && !root.resting ? Qt.lighter(root.fingerColors[root.cur.finger], 1.25) : root.fg
                 font.pixelSize: 30; font.bold: true
-                text: root.problem !== "" ? "…" : root.resting ? root.tr_.rest : root.cur ? root.cur.name : "—"
+                text: root.problem !== "" ? "…" : root.resting ? root.tr_.rest : root.cur ? root.nameOf(root.cur) : "—"
             }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap
@@ -387,9 +391,9 @@ MuseScore {
             Text {
                 width: parent.width; elide: Text.ElideRight
                 color: root.fg; opacity: 0.7; font.pixelSize: 13
-                text: !root.next ? " " : !root.next.ok ? root.tr_.next.arg(root.next.name)
-                    : root.next.finger === 0 ? root.tr_.nextOpen.arg(root.next.name).arg(root.strings[root.next.string].name)
-                    : root.tr_.nextFinger.arg(root.next.name).arg(root.strings[root.next.string].name).arg(root.next.finger)
+                text: !root.next ? " " : !root.next.ok ? root.tr_.next.arg(root.nameOf(root.next))
+                    : root.next.finger === 0 ? root.tr_.nextOpen.arg(root.nameOf(root.next)).arg(root.strings[root.next.string].name)
+                    : root.tr_.nextFinger.arg(root.nameOf(root.next)).arg(root.strings[root.next.string].name).arg(root.next.finger)
             }
         }
         Row {
@@ -397,6 +401,7 @@ MuseScore {
             anchors { top: parent.top; right: parent.right; margins: 10 }
             spacing: 6
             visible: root.scoreView !== null
+            Btn { label: root.pt ? "PT" : "EN"; onClicked: { if (voice.item) voice.item.hush(); prefs.language = root.pt ? "en" : "pt"; } }
             Btn { label: root.docked ? root.tr_.undock : root.tr_.dock; onClicked: root.setDocked(!root.docked) }
             Btn { label: "✕"; visible: root.docked; onClicked: root.stop() }
         }
