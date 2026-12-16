@@ -7,7 +7,8 @@ Item {
     property var v: null            // the Violin item: camera, current note, options
     property var meshes: []
     readonly property int curString: v && v.cur ? v.cur.string : -1
-    readonly property string key: !v ? "" : [v.yaw, v.pitch, v.roll, v.dist * v.fit, v.cx, v.cy, width, height, curString, v.tapes, v.fingerColors.length, v.places.length].join()
+    readonly property string key: !v ? "" : [v.yaw, v.pitch, v.roll, v.dist * v.fit, v.cx, v.cy, width, height, curString, v.tapes, v.fingerColors.length,
+        v.places.map(function (p) { return [p.string, p.semis, p.finger].join(":"); })].join()
     property real lastMs: 0
     onKeyChanged: canvas.requestPaint()
 

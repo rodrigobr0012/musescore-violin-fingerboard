@@ -40,12 +40,15 @@ Rename the file to `ViolinFingerboard.zip` and extract it into its own folder in
 
 ## What you see
 
-- **Numbered circle:** where the finger goes now. `0` is an open string. The string being played lights up.
-- **Yellow ring:** the next note.
+- **Numbered circle:** where the finger goes now. The string being played lights up.
+- **Whole string in green:** play the open string, no finger.
+- **Yellow ring:** the next note. If it is an open string, the whole string gets a dashed yellow outline instead.
 - **Coloured tapes 1 to 4:** the usual beginner tapes (first finger, high second, third and fourth). Turn them off with **Tapes**.
 - **Small dots:** the other places this score uses.
 
 Drag the violin to turn it, scroll to zoom, double-click to reset. **Neck**, **Front** and **Full** change the view. **50%** and **75%** slow the music down. **Undock** moves the panel to its own window. When the music is stopped, click any note to see where it is played.
+
+![Open D string: coming next (left) and being played (right)](docs/open-strings.png)
 
 Fingerings written in the score are used to choose between an open string and the fourth finger.
 
@@ -63,7 +66,8 @@ Fingerings written in the score are used to choose between an open string and th
 
 | | Status |
 |---|---|
-| Windows 11, official MuseScore Studio 4.7.5 and 4.7.8 | Tested with the installer: panel, playback following, F3 |
+| Windows 11, official MuseScore Studio 4.7.8 | Tested with the installer: update from 1.1.0, panel, playback following, editing notes, F3, uninstall |
+| Windows 11, official MuseScore Studio 4.7.5 | Tested with an earlier build |
 | Linux Flatpak, 4.7.5 | Developed there; tested with an earlier build |
 | Official Linux AppImage, macOS | Not tested yet |
 | Installing by dragging the `.mext` file | Not tested yet |

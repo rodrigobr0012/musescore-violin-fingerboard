@@ -11,7 +11,7 @@ MuseScore {
     id: root
     title: "Violin Fingerboard"
     description: "Shows the string and finger for every note on a 3D violin, following playback."
-    version: "1.0.0"
+    version: "1.2.0"
     pluginType: "dialog"
     requiresScore: true
 
@@ -153,6 +153,9 @@ MuseScore {
     property var places: []                    // distinct places used by the score
     property string scoreKey: ""
     property int lastStaff: -1
+    property int shownTick: 0                  // where the note on display starts
+    property double readAt: 0                  // when the notes were last read, and how long that took (ms)
+    property int readMs: 0
 
     property var cur: null
     property var next: null
@@ -199,8 +202,10 @@ MuseScore {
 
     function topNote(chord) { return chord.notes[chord.notes.length - 1]; }
 
+    function placesKey(list) { return list.map(function (p) { return [p.string, p.semis, p.finger].join(":"); }).join(); }
+
     function collect(staff) {
-        var ns = [], ms = [], ps = [];
+        var t0 = Date.now(), ns = [], ms = [], ps = [];
         for (var m = curScore.firstMeasure; m; m = m.nextMeasure)
             ms.push({ tick: m.firstSegment.tick, beat: 1920 / m.timesigActual.denominator });
         var c = curScore.newCursor();
@@ -217,8 +222,10 @@ MuseScore {
             }
             c.next();
         }
-        measures = ms; notes = ns; places = ps;
+        measures = ms; notes = ns;
+        if (placesKey(ps) !== placesKey(places)) places = ps;      // the dots are rebuilt only when they change
         lastStaff = staff;
+        readAt = Date.now(); readMs = readAt - t0;
     }
 
     function indexAt(tick) {
@@ -232,6 +239,7 @@ MuseScore {
 
     function show(i) {
         if (i < 0) { cur = null; next = null; resting = false; return; }
+        shownTick = notes[i].tick;
         resting = notes[i].place === null;
         if (notes[i].place !== cur) cur = notes[i].place;
         var n = null;
@@ -313,7 +321,13 @@ MuseScore {
             }
             lastPos = pos;
         }
-        if (playing) followPlayback(); else followSelection();
+        if (playing) { followPlayback(); return; }
+        // MuseScore 4.7 does not tell plugins about edits: read the notes again now and then, less often in long scores
+        if (Date.now() - readAt > Math.max(500, 25 * readMs)) {
+            collect(Math.min(lastStaff, curScore.nstaves - 1));
+            show(indexAt(shownTick));
+        }
+        followSelection();
     }
 
     Timer {
