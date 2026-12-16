@@ -296,39 +296,6 @@ function string(s) {
     for (var k = 0; k < 3; k++) tube(m, w[k], w[k + 1], r, r, 10);
     return m;
 }
-// learning tape wrapped around the fingerboard, centred where the finger presses
-function tape(n) {
-    var m = newMesh(), c = semiY(n) + 2.5;
-    grid(m, function (u, v) {
-        var y = c + 1.5 - 3 * v, w = boardHalf(y) + 0.15, k = u * 22;
-        if (k < 1) return [-w, y, lerp(-6.5, boardZ(w) + 0.15, k)];
-        if (k > 21) return [w, y, lerp(boardZ(w) + 0.15, -6.5, k - 21)];
-        var x = ((k - 1) / 20 * 2 - 1) * w;
-        return [x, y, boardZ(x) + 0.15];
-    }, 22, 1);
-    return m;
-}
-function tailZ(y) { return lerp(-12, -42, (-382 - y) / 98); }
-
-function bridge() {
-    var m = newMesh(), y = -STRING_LEN, c = function () { return [0.72, 0.47, 0.22]; };
-    function top(x) { return boardZ(x) + 6; }
-    function bot(x) { var q = Math.abs(x) / 21; return q > 0.55 ? -26 - 1.5 * q : -26 + 7 * Math.cos(q / 0.55 * Math.PI / 2); }
-    function pt(u, v, yy) { var q = u * 2 - 1, w = lerp(21, 20, v) * (1 - 0.14 * Math.sin(v * Math.PI)); return [q * w, yy, lerp(bot(q * 21), top(q * 20), v)]; }
-    [2, -1.5].forEach(function (o) { grid(m, function (u, v) { return pt(u, v, y + o * (1 - 0.5 * v)); }, 28, 10, c); });
-    grid(m, function (u, v) { return pt(u, 1, lerp(y + 1, y - 0.75, v)); }, 28, 1, c);
-    [0, 1].forEach(function (e) { grid(m, function (u, v) { return pt(e, v, lerp(y + 2, y - 1.5, u)); }, 1, 10, c); });
-    return m;
-}
-
-function string(s) {
-    var m = newMesh(), r = [0.62, 0.52, 0.45, 0.36][s], p = PEGS[s];
-    var nut = [stringX(s, 2), 2, stringZ(s, 0)], br = [stringX(s, -STRING_LEN), -STRING_LEN, stringZ(s, -STRING_LEN)];
-    tube(m, nut, br, r, r, 10);
-    tube(m, nut, [(s - 1.5) * 3.4, p.y, p.z + 3.5], r, r, 8);
-    tube(m, br, [(s - 1.5) * 9, -388, tailZ(-388) + 4.5], r, r, 8);
-    return m;
-}
 
 // Learning tapes: first finger, high second, third and fourth finger in first position.
 var TAPES = [{ semis: 2, finger: 1 }, { semis: 4, finger: 2 }, { semis: 5, finger: 3 }, { semis: 7, finger: 4 }];
