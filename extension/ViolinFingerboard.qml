@@ -337,10 +337,10 @@ MuseScore {
         id: panel
         readonly property bool side: root.docked && root.scoreView !== null
         visible: root.active
-        x: side ? root.scoreView.width - width : 0
-        y: side ? root.split.y : 0
+        x: side && root.scoreView ? root.scoreView.width - width : 0
+        y: side && root.split ? root.split.y : 0
         width: side ? root.dockWidth : parent ? parent.width : 0
-        height: side ? root.split.height : parent ? parent.height : 0
+        height: side && root.split ? root.split.height : parent ? parent.height : 0
         z: side ? 5 : 0
 
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true; onWheel: function (w) { w.accepted = true; } }
