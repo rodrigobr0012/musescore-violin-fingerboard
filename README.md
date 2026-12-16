@@ -57,7 +57,7 @@ Fingerings written in the score are used to choose between an open string and th
 
 Click the gear at the top of the panel.
 
-- **Volume:** the voice, the instrument you are following, the metronome and everything together. Double-click a slider to go back to 100%. Except for the voice, these are the volumes of MuseScore's own Mixer, so they are saved with the score.
+- **Volume:** the voice, the instrument you are following, the metronome and everything together. Double-click a slider to go back to 100%. A slider shows "muted" when its sound is off; moving the one for the voice turns the voice on. Except for the voice, these are the volumes of MuseScore's own Mixer, so they are saved with the score.
 - **Shortcuts:** they work while the panel is open. Click a key to change it. Keys that MuseScore already uses are refused.
 
 | Action | Default key |

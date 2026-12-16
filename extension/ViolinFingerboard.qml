@@ -11,7 +11,7 @@ MuseScore {
     id: root
     title: "Violin Fingerboard"
     description: "Shows the string and finger for every note on a 3D violin, following playback."
-    version: "1.4.0"
+    version: "1.4.1"
     pluginType: "dialog"
     requiresScore: true
 

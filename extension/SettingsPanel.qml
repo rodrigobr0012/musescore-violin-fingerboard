@@ -116,7 +116,8 @@ Rectangle {
                 visible: page.app.hasVoice
                 label: page.txt.voice
                 value: page.prefs.voiceVolume
-                onMoved: function (to) { page.prefs.voiceVolume = to; }
+                muted: !page.prefs.voice               // off; moving the slider turns it on
+                onMoved: function (to) { page.prefs.voiceVolume = to; page.prefs.voice = true; }
                 onReleased: page.app.sample()          // hear how loud it is now
             }
             Repeater {
