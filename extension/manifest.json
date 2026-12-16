@@ -1,0 +1,12 @@
+{
+    "uri": "musescore://extensions/violin-fingerboard",
+    "type": "form",
+    "title": "Violin Fingerboard",
+    "description": "Shows the string and finger for every note on a 3D violin, following playback.",
+    "version": "1.0.0",
+    "apiversion": 1,
+
+    "actions": [
+        { "code": "main", "title": "Violin Fingerboard", "path": "ViolinFingerboard.qml" }
+    ]
+}

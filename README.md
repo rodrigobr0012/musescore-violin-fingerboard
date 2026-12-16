@@ -1,0 +1,64 @@
+# Violin Fingerboard for MuseScore Studio
+
+See **which string and which finger** to use for every note, on a 3D violin right next to your score. It follows the music as it plays.
+
+![Neck, front and full views](docs/views.png)
+
+## Install
+
+1. **[Download ViolinFingerboard.mext](https://github.com/rodrigobr0012/musescore-violin-fingerboard/releases/latest/download/ViolinFingerboard.mext)**
+2. **Drag the file onto the MuseScore Studio window.**
+3. Go to **Home → Plugins**, click **Violin Fingerboard** and enable it.
+
+Then open a score and choose **Plugins → Violin Fingerboard**. Choose it again to close the panel.
+
+Tip: the same Home → Plugins page lets you give it a keyboard shortcut, such as F3.
+
+<details>
+<summary>Dragging does not work?</summary>
+
+Rename the file to `ViolinFingerboard.zip` and extract it into its own folder inside the MuseScore 4 `extensions` folder, then restart MuseScore Studio:
+
+- **Windows:** `%LOCALAPPDATA%\MuseScore\MuseScore4\extensions\violin-fingerboard\`
+- **macOS:** `~/Library/Application Support/MuseScore/MuseScore4/extensions/violin-fingerboard/`
+- **Linux:** `~/.local/share/MuseScore/MuseScore4/extensions/violin-fingerboard/`
+- **Linux (Flatpak):** `~/.var/app/org.musescore.MuseScore/data/MuseScore/MuseScore4/extensions/violin-fingerboard/`
+
+`manifest.json` must end up directly inside that folder.
+</details>
+
+## What you see
+
+- **Numbered circle:** where the finger goes now. `0` is an open string. The string being played lights up.
+- **Yellow ring:** the next note.
+- **Coloured tapes 1 to 4:** the usual beginner tapes (first finger, high second, third and fourth). Turn them off with **Tapes**.
+- **Small dots:** the other places this score uses.
+
+Drag the violin to turn it, scroll to zoom, double-click to reset. **Neck**, **Front** and **Full** change the view. **50%** and **75%** slow the music down. **Undock** moves the panel to its own window. When the music is stopped, click any note to see where it is played.
+
+Fingerings written in the score are used to choose between an open string and the fourth finger.
+
+## Good to know
+
+- Made for **MuseScore Studio 4.7**. It relies on internal parts of the program, so a future version may break it.
+- **First position only.** Other notes are shown as "Outside first position".
+- It follows the top note of voice 1, on the first staff or the staff of the note you last clicked.
+- The panel is in English, or in Portuguese if MuseScore is.
+- **Voice** speaks the note names, **in Portuguese only** (Dó, Ré, Mi...). It needs a Qt audio module that the official 4.7.5 Windows and AppImage downloads do not include, so the button is hidden there. It is available in the Linux Flatpak.
+- The plugin never changes your score.
+
+### Testing status
+
+It was developed and used on the Linux Flatpak of MuseScore Studio 4.7.5. This packaged version has been tested in a simulated MuseScore window, with and without the modules missing from the official downloads, but **not yet in the official Windows, macOS or AppImage builds**. Please [open an issue](https://github.com/rodrigobr0012/musescore-violin-fingerboard/issues) to say whether it works for you.
+
+## Build
+
+Run `./build.sh` (needs `zip`). It packs `extension/` into `ViolinFingerboard.mext`.
+
+## Credits and license
+
+Code and 3D model: [MIT](LICENSE). The idea of a 3D violin view was inspired by Violin Toolkit; no code or assets from it are used.
+
+The recordings in `extension/voice` are synthetic speech made with [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) (model licensed CC BY 4.0, voice "rafael"), trimmed and normalized.
+
+This project is not affiliated with MuseScore.
