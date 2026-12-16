@@ -1,4 +1,5 @@
 // Speaks note names. voice/<en|pt>/<0-6><n|s|b>.wav: C to B; natural, sharp, flat.
+// Not SoundEffect: the system treats that as a notification sound, and "Do not disturb" mutes it.
 import QtQuick
 import QtMultimedia
 
@@ -20,7 +21,7 @@ Item {
         Item {
             readonly property string key: (index < 21 ? "en/" : "pt/") + Math.floor(index % 21 / 3) + "nsb"[index % 3]
             readonly property alias fx: fx
-            SoundEffect { id: fx; source: Qt.resolvedUrl("voice/" + key + ".wav") }
+            MediaPlayer { id: fx; source: Qt.resolvedUrl("voice/" + key + ".wav"); audioOutput: AudioOutput {} }
         }
     }
 }
